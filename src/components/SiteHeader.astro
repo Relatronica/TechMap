@@ -25,6 +25,8 @@ const app = i18n.app;
 const isMap = variant === 'map';
 const homeHref = localePath('/', locale);
 const mapHref = localePath('/mappa', locale);
+const labHref = localePath('/lab', locale);
+const labLabel = i18n.lab.nav;
 const otherLocale: Locale = locale === 'it' ? 'en' : 'it';
 const switchHref = switchLocalePath(Astro.url.pathname, otherLocale);
 const hash = (id: string) => (homeHref === '/' ? `/#${id}` : `${homeHref}/#${id}`);
@@ -58,6 +60,7 @@ const hash = (id: string) => (homeHref === '/' ? `/#${id}` : `${homeHref}/#${id}
         <a href={hash('problema')}>{h.nav_problem}</a>
         <a href={hash('dati')}>{h.nav_data}</a>
         <a href={hash('faq')}>{h.nav_faq}</a>
+        <a href={labHref}>{labLabel}</a>
       </nav>
     )}
 
@@ -126,6 +129,7 @@ const hash = (id: string) => (homeHref === '/' ? `/#${id}` : `${homeHref}/#${id}
         <a href={hash('problema')}>{h.nav_problem}</a>
         <a href={hash('dati')}>{h.nav_data}</a>
         <a href={hash('faq')}>{h.nav_faq}</a>
+        <a href={labHref}>{labLabel}</a>
         <a href={hash('azioni')}>{h.nav_actions}</a>
         <a href={hash('roadmap')}>{h.nav_roadmap}</a>
         <a href={hash('diffondi')}>{h.nav_share}</a>

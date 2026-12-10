@@ -72,6 +72,35 @@ export const ICON_PATHS = {
 
 export type SubtypeKey = keyof typeof ICON_PATHS;
 
+/**
+ * Icone per le categorie azienda (campo `kind` dell'indice curato).
+ * Stesso tratto unico 24×24 delle icone sito, riusate dove il kind coincide.
+ */
+export const KIND_ICON_PATHS: Record<string, string> = {
+  hyperscaler: ICON_PATHS.hyperscale,
+  colocation: ICON_PATHS.colocation,
+  // Rete — grafo di nodi connessi
+  network: 'M9 6.5a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0M4.5 17.5a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0M14.5 17.5a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0M11.5 8.7l-5 6.6M12.5 8.7l5 6.6M9.5 17.5h5',
+  grid: ICON_PATHS.substation,
+  // Energia — fulmine
+  utility: 'M13 3L5 13h6l-1 8 8-10h-6z',
+  // Fondo — edificio con colonne
+  fund: 'M3.5 9.5L12 4.5l8.5 5M5 9.5V19M9.5 9.5V19M14.5 9.5V19M19 9.5V19M3.5 19h17',
+  foundry: ICON_PATHS.semiconductor_fab,
+  chip_design: ICON_PATHS.chip_design,
+  // Attrezzature — ingranaggio
+  equipment: 'M12 9.2a2.8 2.8 0 100 5.6 2.8 2.8 0 000-5.6M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18',
+  odm: ICON_PATHS.server_assembly,
+  // Materiali — beuta
+  materials: 'M9.5 3.5h5M10.5 3.5v6.1l-4.1 8.1a1.7 1.7 0 001.5 2.5h8.2a1.7 1.7 0 001.5-2.5l-4.1-8.1V3.5M7.3 14.2h9.4',
+  mining: ICON_PATHS.rare_earth_mine,
+  battery: ICON_PATHS.battery_cell,
+  ai_lab: ICON_PATHS.model_lab,
+  data_labor: ICON_PATHS.ai_data_work,
+  // Altro — punti
+  other: 'M6 12h.01M12 12h.01M18 12h.01'
+};
+
 /** Colori semantici per sottotipo (mappa + legenda + filtri). */
 export const SUBTYPE_COLORS: Record<SubtypeKey, string> = {
   // Data center — famiglia blu, intensità diversa

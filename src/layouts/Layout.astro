@@ -37,7 +37,8 @@ const headerVariant = bodyClass.includes('is-map') ? 'map' : 'home';
 const showHeader =
   bodyClass.includes('is-home') ||
   bodyClass.includes('is-map') ||
-  bodyClass.includes('is-content');
+  bodyClass.includes('is-content') ||
+  bodyClass.includes('is-lab');
 
 const site = Astro.site ?? new URL('https://substrato.eu');
 const canonicalURL = new URL(Astro.url.pathname, site);

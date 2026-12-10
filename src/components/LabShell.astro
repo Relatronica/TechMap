@@ -1,0 +1,92 @@
+---
+/**
+ * LabShell — shell della pagina /lab.
+ * Layout a tre colonne: navigazione/contesto (sinistra) · dati (centro) ·
+ * console operativa: filtri + elenco aziende (destra). Le due colonne laterali
+ * sono sticky. L'header del sito è reso da Layout (bodyClass "is-lab").
+ */
+import Layout from '../layouts/Layout.astro';
+import SiteFooter from './SiteFooter.astro';
+import { getMessages, resolveLocale, localePath } from '../i18n';
+import '../styles/global.css';
+import '../styles/home.css';
+import '../styles/lab.css';
+
+interface Props {
+  title: string;
+  description: string;
+  kicker?: string;
+  heading: string;
+  lead?: string;
+  activeModule?: string;
+}
+
+const { title, description, kicker, heading, lead, activeModule = 'companies' } = Astro.props;
+const locale = resolveLocale(Astro.currentLocale);
+const i18n = getMessages(locale);
+const l = i18n.lab;
+const pageTitle = `${title} — ${i18n.app.title}`;
+
+const moduleHref = (id: string) => localePath(id === 'companies' ? '/lab' : `/lab/${id}`, locale);
+const sections = activeModule === 'companies' ? l.companies_sections : [];
+---
+
+<Layout title={pageTitle} description={description} bodyClass="is-lab">
+  <div class="lab-page">
+    <header class="lab-hero">
+      {kicker && <p class="home-kicker">{kicker}</p>}
+      <h1>{heading}</h1>
+    </header>
+
+    <div class="lab-shell">
+      <aside class="lab-side" aria-label={l.nav_aria}>
+        <p class="lab-side-title">{l.modules_title}</p>
+        <nav class="lab-side-nav">
+          {l.modules.map((mod) =>
+            mod.status === 'soon' ? (
+              <span class="lab-side-item is-soon">
+                <span>{mod.label}</span>
+                <em>{l.soon_label}</em>
+              </span>
+            ) : (
+              <a
+                class:list={['lab-side-item', mod.id === activeModule && 'is-active']}
+                href={moduleHref(mod.id)}
+                aria-current={mod.id === activeModule ? 'page' : undefined}
+              >
+                <span>{mod.label}</span>
+              </a>
+            )
+          )}
+        </nav>
+
+        {sections.length > 0 && (
+          <>
+            <p class="lab-side-title">{l.in_view_title}</p>
+            <nav class="lab-side-nav lab-side-nav-sub">
+              {sections.map((section) => (
+                <a href={`#${section.id}`}>{section.label}</a>
+              ))}
+            </nav>
+          </>
+        )}
+
+        {(lead || l.intro) && (
+          <div class="lab-side-intro">
+            {lead && <p class="lab-side-lead">{lead}</p>}
+            <p class="lab-side-text">{l.intro}</p>
+          </div>
+        )}
+      </aside>
+
+      <main class="lab-main">
+        <slot />
+      </main>
+
+      <aside class="lab-console" aria-label={l.filters_title}>
+        <slot name="console" />
+      </aside>
+    </div>
+  </div>
+  <SiteFooter />
+</Layout>

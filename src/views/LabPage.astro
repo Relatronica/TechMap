@@ -1,0 +1,577 @@
+---
+/**
+ * Lab — modulo "Chi c'è dietro".
+ * Aggrega i siti della mappa per azienda operatrice usando l'indice curato
+ * (data/curated/companies.json) risolto a build-time su public/data/*.geojson.
+ */
+import LabShell from '../components/LabShell.astro';
+import { getMessages, resolveLocale, localePath } from '../i18n';
+import { getCompaniesReport } from '../lib/companies';
+import { KIND_ICON_PATHS } from '../lib/mapIcons';
+
+const locale = resolveLocale(Astro.currentLocale);
+const i18n = getMessages(locale);
+const l = i18n.lab;
+const report = getCompaniesReport();
+
+const countries = i18n.countries as Record<string, string>;
+const kindLabels = l.kind_labels as Record<string, string>;
+const typeLabels = l.type_labels as Record<string, string>;
+
+const countryName = (code: string) => countries[code] ?? code;
+const kindLabel = (kind: string) => kindLabels[kind] ?? kind;
+const typeLabel = (type: string) => typeLabels[type] ?? type;
+
+// Icona della categoria azienda (tratto unico 24×24, vedi mapIcons.ts).
+const kindIcon = (kind: string) => KIND_ICON_PATHS[kind] ?? KIND_ICON_PATHS.other;
+// Icona neutra per l'opzione "tutte le categorie" (griglia).
+const allKindsIcon = 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z';
+
+const kindsPresent = report.kinds.filter((k) => report.companies.some((c) => c.kind === k));
+const countriesPresent = [...new Set(report.companies.flatMap((c) => c.countries))].sort((a, b) =>
+  countryName(a).localeCompare(countryName(b))
+);
+
+// Gran parte degli operatori non attribuiti è testo importato: i più ricorrenti bastano.
+const unmatchedTop = report.unmatched.slice(0, 40);
+
+// Dati per i grafici. Copertura = globale (riguarda l'intero dataset);
+// gli altri tre vengono ricalcolati lato client sul sottoinsieme filtrato,
+// quindi serializziamo le aziende e le mappe di etichette.
+const chartData = {
+  sitesLabel: l.chart_sites,
+  coverage: [
+    { label: l.total_attributed, value: report.totals.attributed, color: '--dc' },
+    { label: l.total_unattributed, value: report.totals.unattributed, color: '--rm' }
+  ],
+  kindLabels,
+  typeLabels,
+  companies: report.companies.map((company) => ({
+    name: company.name,
+    kind: company.kind,
+    total: company.total,
+    byType: company.byType
+  }))
+};
+---
+
+<LabShell title={l.title} description={l.lead} kicker={l.kicker} heading={l.heading} lead={l.lead}>
+  <Fragment slot="console">
+      <p class="lab-side-title">{l.filters_title}</p>
+      <div class="lab-field">
+        <span id="lab-kind-label">{l.filter_kind}</span>
+        <div class="lab-select" id="lab-kind-select">
+          <button
+            type="button"
+            class="lab-select-trigger"
+            id="lab-kind-trigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-labelledby="lab-kind-label"
+          >
+            <svg class="lab-kind-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={allKindsIcon} />
+            </svg>
+            <span class="lab-select-value">{l.all_kinds}</span>
+            <svg class="lab-select-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+          <ul class="lab-select-menu" role="listbox" aria-labelledby="lab-kind-label" hidden>
+            <li role="option" data-value="" data-label={l.all_kinds} aria-selected="true">
+              <svg class="lab-kind-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d={allKindsIcon} />
+              </svg>
+              <span>{l.all_kinds}</span>
+            </li>
+            {kindsPresent.map((kind) => (
+              <li role="option" data-value={kind} data-label={kindLabel(kind)} aria-selected="false">
+                <svg class="lab-kind-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={kindIcon(kind)} />
+                </svg>
+                <span>{kindLabel(kind)}</span>
+              </li>
+            ))}
+          </ul>
+          <select id="lab-kind" class="lab-select-native" hidden>
+            <option value="">{l.all_kinds}</option>
+            {kindsPresent.map((kind) => <option value={kind}>{kindLabel(kind)}</option>)}
+          </select>
+        </div>
+      </div>
+      <label class="lab-field">
+        <span>{l.filter_country}</span>
+        <select id="lab-country">
+          <option value="">{l.all_countries}</option>
+          {countriesPresent.map((code) => <option value={code}>{countryName(code)}</option>)}
+        </select>
+      </label>
+      <label class="lab-field">
+        <span>{l.filter_search}</span>
+        <input id="lab-search" type="search" placeholder={l.filter_search_placeholder} />
+      </label>
+      <p
+        class="lab-results"
+        id="lab-results"
+        aria-live="polite"
+        data-one={l.results_one}
+        data-many={l.results_label}
+      ></p>
+      <ul class="lab-index" id="lab-index">
+        {report.companies.map((company, i) => {
+          const haystack = [
+            company.name,
+            ...company.curatedSites.map((s) => s.name),
+            ...company.curatedSites.map((s) => s.city)
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          return (
+            <li>
+              <button
+                type="button"
+                class="lab-index-item"
+                data-id={i}
+                data-kind={company.kind}
+                data-countries={company.countries.join(' ')}
+                data-search={haystack}
+                title={kindLabel(company.kind)}
+              >
+                <svg class="lab-kind-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={kindIcon(company.kind)} />
+                </svg>
+                <span class="lab-index-name">{company.name}</span>
+                <span class="lab-index-count">{company.total}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p class="lab-empty" id="lab-empty" hidden>{l.no_results}</p>
+  </Fragment>
+
+  <section id="lab-overview" class="lab-section">
+    <h2>{l.totals_title}</h2>
+    <dl class="lab-stat-grid">
+      <div class="lab-stat">
+        <dt>{l.total_companies}</dt>
+        <dd>{report.companies.length}</dd>
+      </div>
+      <div class="lab-stat">
+        <dt>{l.total_sites}</dt>
+        <dd>{report.totals.sites}</dd>
+      </div>
+      <div class="lab-stat">
+        <dt>{l.total_attributed}</dt>
+        <dd>{report.totals.attributed}</dd>
+      </div>
+      <div class="lab-stat">
+        <dt>{l.total_unattributed}</dt>
+        <dd>{report.totals.unattributed}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section id="lab-charts" class="lab-section">
+    <h2>{l.charts_title}</h2>
+    <div class="lab-chart-grid">
+      <figure class="lab-chart">
+        <figcaption>
+          <h3>{l.chart_coverage_title}</h3>
+          <p>{l.chart_coverage_hint}</p>
+        </figcaption>
+        <div class="lab-canvas-wrap lab-canvas-wrap--sm">
+          <canvas id="chart-coverage"></canvas>
+        </div>
+      </figure>
+
+      <figure class="lab-chart">
+        <figcaption>
+          <h3>{l.chart_kind_title}</h3>
+          <p>{l.chart_kind_hint}</p>
+        </figcaption>
+        <div class="lab-canvas-wrap lab-canvas-wrap--lg">
+          <canvas id="chart-kind"></canvas>
+        </div>
+      </figure>
+
+      <figure class="lab-chart">
+        <figcaption>
+          <h3>{l.chart_type_title}</h3>
+          <p>{l.chart_type_hint}</p>
+        </figcaption>
+        <div class="lab-canvas-wrap lab-canvas-wrap--sm">
+          <canvas id="chart-type"></canvas>
+        </div>
+      </figure>
+
+      <figure class="lab-chart">
+        <figcaption>
+          <h3>{l.chart_top_title}</h3>
+          <p>{l.chart_top_hint}</p>
+        </figcaption>
+        <div class="lab-canvas-wrap lab-canvas-wrap--lg">
+          <canvas id="chart-top"></canvas>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="lab-companies" class="lab-section">
+    <h2>{l.companies_title}</h2>
+    <div class="lab-detail" id="lab-detail">
+      <p class="lab-detail-empty" id="lab-detail-empty" hidden>{l.detail_empty}</p>
+      {report.companies.map((company, i) => {
+        const note = locale === 'en' ? company.note_en : company.note_it;
+        const types = Object.entries(company.byType).sort((a, b) => b[1] - a[1]);
+        return (
+          <article class="lab-company lab-detail-card" data-id={i} hidden={i !== 0}>
+            <button type="button" class="lab-detail-back">{l.back_to_list}</button>
+            <header class="lab-company-head">
+              <h3 class="lab-company-name">{company.name}</h3>
+              <span class="lab-company-kind">
+                <svg class="lab-kind-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={kindIcon(company.kind)} />
+                </svg>
+                {kindLabel(company.kind)}
+              </span>
+              <span class="lab-company-count">
+                {company.total}
+                {company.curated > 0 && (
+                  <em>
+                    {' '}· {company.curated} {l.sites_curated_label}
+                  </em>
+                )}
+              </span>
+            </header>
+            <div class="lab-company-body">
+              {note && <p class="lab-company-note">{note}</p>}
+              <dl class="lab-company-meta">
+                <div>
+                  <dt>{l.by_type_label}</dt>
+                  <dd class="lab-chipset">
+                    {types.map(([type, n]) => (
+                      <span class="lab-chip">
+                        {typeLabel(type)} <b>{n}</b>
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+                {company.countries.length > 0 && (
+                  <div>
+                    <dt>{l.countries_label}</dt>
+                    <dd class="lab-chipset">
+                      {company.countries.map((code) => (
+                        <span class="lab-chip">{countryName(code)}</span>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              {company.curatedSites.length > 0 && (
+                <div class="lab-sites">
+                  <h4>{l.curated_sites_title}</h4>
+                  <ul class="lab-site-list">
+                    {company.curatedSites.map((site) => (
+                      <li class="lab-site">
+                        <span class="lab-site-name">{site.name}</span>
+                        <span class="lab-site-place">
+                          {[site.city, countryName(site.country)].filter(Boolean).join(', ')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+
+  <section id="lab-unattributed" class="lab-section">
+    <h2>{l.unattributed_title}</h2>
+    <p>{l.unattributed_lead}</p>
+    <p class="lab-unattributed-count">
+      <strong>{report.totals.unattributed}</strong> {l.sites_total_label} ·{' '}
+      <strong>{report.unmatched.length}</strong> {l.unattributed_operators}
+    </p>
+    <details class="lab-unattributed-more">
+      <summary>{l.unattributed_operators}</summary>
+      <ul class="lab-unmatched">
+        {unmatchedTop.map((entry) => (
+          <li>
+            <span>{entry.operator}</span>
+            <b>{entry.count}</b>
+          </li>
+        ))}
+      </ul>
+    </details>
+    <p class="lab-note">{l.unattributed_note}</p>
+  </section>
+
+  <div class="lab-actions">
+    <a class="btn btn-accent" href={localePath('/mappa', locale)}>{l.back_to_map}</a>
+    <a class="btn btn-ghost-light" href={localePath('/metodologia', locale)}>{l.methodology}</a>
+  </div>
+</LabShell>
+
+<script type="application/json" id="lab-data" is:inline set:html={JSON.stringify(chartData).replace(/</g, '\\u003c')}></script>
+
+<script>
+  import Chart from 'chart.js/auto';
+
+  // —— Console aziende: filtri + selezione (master-detail) ——
+  const shell = document.querySelector('.lab-shell');
+  const kindSel = document.getElementById('lab-kind');
+  const countrySel = document.getElementById('lab-country');
+  const searchInput = document.getElementById('lab-search');
+  const results = document.getElementById('lab-results');
+  const empty = document.getElementById('lab-empty');
+  const indexItems = Array.from(document.querySelectorAll('.lab-index-item'));
+  const detailEl = document.getElementById('lab-detail');
+  const detailEmpty = document.getElementById('lab-detail-empty');
+  const cards = Array.from(document.querySelectorAll('.lab-detail-card'));
+  const mobileQuery = window.matchMedia('(max-width: 900px)');
+
+  // —— Dropdown categoria (con icone): il <select> nativo non le può mostrare.
+  // Il valore resta in un <select> nascosto, così applyFilters non cambia.
+  const kindDropdown = document.getElementById('lab-kind-select');
+  const kindTrigger = document.getElementById('lab-kind-trigger');
+  const kindMenu = kindDropdown?.querySelector('.lab-select-menu');
+  const kindValueEl = kindTrigger?.querySelector('.lab-select-value');
+  const kindTriggerIcon = kindTrigger?.querySelector('.lab-kind-icon path');
+
+  function closeKindMenu() {
+    if (!kindMenu || !kindTrigger) return;
+    kindMenu.hidden = true;
+    kindTrigger.setAttribute('aria-expanded', 'false');
+  }
+
+  kindTrigger?.addEventListener('click', () => {
+    if (!kindMenu) return;
+    const open = kindMenu.hidden;
+    kindMenu.hidden = !open;
+    kindTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  kindMenu?.addEventListener('click', (event) => {
+    const option = (event.target as Element | null)?.closest('[role="option"]');
+    if (!option) return;
+    if (kindSel) kindSel.value = option.getAttribute('data-value') || '';
+    if (kindValueEl) kindValueEl.textContent = option.getAttribute('data-label') || '';
+    const path = option.querySelector('.lab-kind-icon path')?.getAttribute('d');
+    if (kindTriggerIcon && path) kindTriggerIcon.setAttribute('d', path);
+    for (const item of kindMenu.querySelectorAll('[role="option"]')) {
+      item.setAttribute('aria-selected', item === option ? 'true' : 'false');
+    }
+    closeKindMenu();
+    applyFilters();
+  });
+
+  document.addEventListener('click', (event) => {
+    if (kindDropdown && !kindDropdown.contains(event.target as Node)) closeKindMenu();
+  });
+
+  // Ricalcolo dei grafici sul sottoinsieme filtrato (impostato più sotto,
+  // quando Chart.js è pronto). No-op finché i grafici non esistono.
+  let refreshCharts = () => {};
+
+  function applyFilters() {
+    const kind = kindSel?.value || '';
+    const country = countrySel?.value || '';
+    const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    let visible = 0;
+
+    for (const item of indexItems) {
+      const itemCountries = (item.dataset.countries || '').split(/\s+/).filter(Boolean);
+      const okKind = !kind || item.dataset.kind === kind;
+      const okCountry = !country || itemCountries.includes(country);
+      const okQuery = !q || (item.dataset.search || '').includes(q);
+      const show = okKind && okCountry && okQuery;
+      item.hidden = !show;
+      if (show) visible += 1;
+    }
+
+    if (results) {
+      const one = results.dataset.one || '';
+      const many = results.dataset.many || '';
+      results.textContent = visible === 1 ? one : `${visible} ${many}`;
+    }
+    if (empty) empty.hidden = visible !== 0;
+
+    refreshCharts();
+  }
+
+  function selectCompany(id: string | undefined, open: boolean) {
+    const key = String(id);
+    for (const item of indexItems) item.classList.toggle('is-active', item.dataset.id === key);
+    for (const card of cards) card.hidden = card.dataset.id !== key;
+    if (detailEmpty) detailEmpty.hidden = true;
+    if (open && mobileQuery.matches && shell) {
+      shell.classList.add('is-detail-open');
+      document.body.classList.add('lab-detail-open');
+    }
+  }
+
+  function closeDetail() {
+    shell?.classList.remove('is-detail-open');
+    document.body.classList.remove('lab-detail-open');
+  }
+
+  kindSel?.addEventListener('change', applyFilters);
+  countrySel?.addEventListener('change', applyFilters);
+  searchInput?.addEventListener('input', applyFilters);
+  applyFilters();
+
+  for (const item of indexItems) {
+    item.addEventListener('click', () => selectCompany(item.dataset.id, true));
+  }
+
+  detailEl?.addEventListener('click', (event) => {
+    const target = event.target as Element | null;
+    if (target?.closest('.lab-detail-back')) closeDetail();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closeKindMenu();
+      closeDetail();
+    }
+  });
+
+  // Scheda iniziale: la prima azienda è già mostrata (senza aprire l'overlay su mobile).
+  if (indexItems.length > 0 && indexItems[0].dataset.id) {
+    selectCompany(indexItems[0].dataset.id, false);
+  }
+
+  // —— Grafici (Chart.js) ——
+  let data = null;
+  try {
+    const el = document.getElementById('lab-data');
+    data = el ? JSON.parse(el.textContent || 'null') : null;
+  } catch {
+    data = null;
+  }
+
+  if (data) {
+    const root = getComputedStyle(document.documentElement);
+    const v = (name) => root.getPropertyValue(name).trim();
+    const line = v('--line') || 'rgba(230, 232, 235, 0.14)';
+    const palette = ['--dc', '--ep', '--rm', '--gn', '--labor'].map(v);
+    const colorAt = (i) => palette[i % palette.length];
+    const sitesLabel = data.sitesLabel || '';
+
+    Chart.defaults.color = v('--muted') || '#a4adb8';
+    Chart.defaults.font.family = v('--font-body') || 'sans-serif';
+    Chart.defaults.font.size = 12;
+    Chart.defaults.borderColor = line;
+
+    const coverageEl = document.getElementById('chart-coverage');
+    if (coverageEl) {
+      const rows = data.coverage || [];
+      new Chart(coverageEl, {
+        type: 'doughnut',
+        data: {
+          labels: rows.map((r) => r.label),
+          datasets: [
+            {
+              data: rows.map((r) => r.value),
+              backgroundColor: rows.map((r, i) => v(r.color) || colorAt(i)),
+              borderColor: v('--bg') || '#0f1216',
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, padding: 14 } }
+          }
+        }
+      });
+    }
+
+    // I tre grafici "aziende" (categoria, tipo di sito, top aziende) si
+    // ricalcolano sul sottoinsieme filtrato; la copertura resta globale.
+    const companies = data.companies || [];
+    const chartKindLabels = data.kindLabels || {};
+    const chartTypeLabels = data.typeLabels || {};
+
+    const createBar = (el, horizontal) => {
+      if (!el) return null;
+      return new Chart(el, {
+        type: 'bar',
+        data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderRadius: 3 }] },
+        options: {
+          indexAxis: horizontal ? 'y' : 'x',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${horizontal ? ctx.parsed.x : ctx.parsed.y} ${sitesLabel}`
+              }
+            }
+          },
+          scales: horizontal
+            ? { x: { grid: { color: line }, ticks: { precision: 0 } }, y: { grid: { display: false } } }
+            : { x: { grid: { display: false } }, y: { grid: { color: line }, ticks: { precision: 0 } } }
+        }
+      });
+    };
+
+    const setRows = (chart, rows) => {
+      if (!chart) return;
+      chart.data.labels = rows.map((r) => r.label);
+      chart.data.datasets[0].data = rows.map((r) => r.value);
+      chart.data.datasets[0].backgroundColor = rows.map((_, i) => colorAt(i));
+      chart.update();
+    };
+
+    const sortedEntries = (totals) => [...totals.entries()].sort((a, b) => b[1] - a[1]);
+
+    const kindChart = createBar(document.getElementById('chart-kind'), true);
+    const typeChart = createBar(document.getElementById('chart-type'), false);
+    const topChart = createBar(document.getElementById('chart-top'), true);
+
+    refreshCharts = () => {
+      const subset = indexItems
+        .filter((item) => !item.hidden)
+        .map((item) => companies[Number(item.dataset.id)])
+        .filter(Boolean);
+
+      const kindTotals = new Map();
+      const typeTotals = new Map();
+      for (const company of subset) {
+        kindTotals.set(company.kind, (kindTotals.get(company.kind) || 0) + company.total);
+        for (const [type, n] of Object.entries(company.byType || {})) {
+          typeTotals.set(type, (typeTotals.get(type) || 0) + n);
+        }
+      }
+
+      setRows(
+        kindChart,
+        sortedEntries(kindTotals).map(([kind, value]) => ({ label: chartKindLabels[kind] || kind, value }))
+      );
+      setRows(
+        typeChart,
+        sortedEntries(typeTotals).map(([type, value]) => ({ label: chartTypeLabels[type] || type, value }))
+      );
+      setRows(
+        topChart,
+        [...subset]
+          .sort((a, b) => b.total - a.total)
+          .slice(0, 10)
+          .map((company) => ({ label: company.name, value: company.total }))
+      );
+    };
+
+    refreshCharts();
+  }
+</script>
