@@ -815,7 +815,19 @@
       "ai_lab": "Lab IA",
       "data_labor": "Lavoro sui dati",
       "other": "Altro"
-    }
+    },
+    "roadmap_title": "In arrivo",
+    "roadmap_lead": "Il Laboratorio crescerà: nuovi moduli e più attori. La direzione, senza date promesse.",
+    "roadmap_items": [
+      {
+        "label": "Nuove categorie in «Chi c'è dietro»",
+        "body": "Progettazione e ingegneria, costruzione ed EPC, gestione e facility management: attori della filiera che il dataset oggi non copre."
+      },
+      {
+        "label": "In valutazione",
+        "body": "Un asse su persone e professioni che lavorano nei data center."
+      }
+    ]
   },
   "map": {
     "load_error": "Impossibile caricare i dati della mappa. Ricarica la pagina o riprova più tardi.",

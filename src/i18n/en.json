@@ -815,7 +815,19 @@
       "ai_lab": "AI lab",
       "data_labor": "Data labor",
       "other": "Other"
-    }
+    },
+    "roadmap_title": "Coming soon",
+    "roadmap_lead": "The Lab will grow: new modules and more players. The direction, with no dates promised.",
+    "roadmap_items": [
+      {
+        "label": "More categories in “Who's behind it”",
+        "body": "Design and engineering, construction and EPC, operations and facility management: value-chain players the dataset doesn't cover yet."
+      },
+      {
+        "label": "Under consideration",
+        "body": "An axis on the people and professions working in data centers."
+      }
+    ]
   },
   "map": {
     "load_error": "Could not load map data. Reload the page or try again later.",

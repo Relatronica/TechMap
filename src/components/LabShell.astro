@@ -17,11 +17,10 @@ interface Props {
   description: string;
   kicker?: string;
   heading: string;
-  lead?: string;
   activeModule?: string;
 }
 
-const { title, description, kicker, heading, lead, activeModule = 'companies' } = Astro.props;
+const { title, description, kicker, heading, activeModule = 'companies' } = Astro.props;
 const locale = resolveLocale(Astro.currentLocale);
 const i18n = getMessages(locale);
 const l = i18n.lab;
@@ -71,11 +70,21 @@ const sections = activeModule === 'companies' ? l.companies_sections : [];
           </>
         )}
 
-        {(lead || l.intro) && (
-          <div class="lab-side-intro">
-            {lead && <p class="lab-side-lead">{lead}</p>}
-            <p class="lab-side-text">{l.intro}</p>
-          </div>
+        {l.roadmap_items.length > 0 && (
+          <details class="lab-side-fold">
+            <summary class="lab-side-title lab-side-summary">{l.roadmap_title}</summary>
+            <div class="lab-side-fold-body">
+              <p class="lab-roadmap-lead">{l.roadmap_lead}</p>
+              <ul class="lab-roadmap-list">
+                {l.roadmap_items.map((item) => (
+                  <li>
+                    <strong>{item.label}</strong>
+                    <span>{item.body}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
         )}
       </aside>
 
